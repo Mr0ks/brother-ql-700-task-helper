@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>House Printer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #383838;
+      font-family: system-ui, sans-serif;
+      color: #e0e0e0;
+    }
+    .card {
+      background: #4a4a4a;
+      padding: 1.5rem;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 360px;
+    }
+    h1 { margin: 0 0 1rem 0; font-size: 1.1rem; font-weight: 600; }
+    label { display: block; margin-bottom: 0.35rem; font-size: 0.85rem; color: #b0b0b0; }
+    input, select {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      font-size: 1rem;
+      border: 1px solid #5a5a5a;
+      border-radius: 6px;
+      background: #333;
+      color: #e8e8e8;
+      margin-bottom: 0.75rem;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #7a7a7a;
+    }
+    button {
+      width: 100%;
+      padding: 0.65rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      background: #5a5a5a;
+      color: #fff;
+      cursor: pointer;
+      margin-top: 0.25rem;
+    }
+    button:hover { background: #6a6a6a; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .msg { margin-top: 0.75rem; font-size: 0.8rem; min-height: 1.2rem; }
+    .msg.ok { color: #9ccc9c; }
+    .msg.err { color: #d49090; }
+    .backend-row { margin-top: 1rem; font-size: 0.75rem; }
+    .backend-row a { color: #888; }
+    .backend-box { margin-top: 0.5rem; }
+    .backend-box button { margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+  <div id="gateCard" class="card" style="display: none;">
+    <h1>House Printer</h1>
+    <label for="gatePassword">Password</label>
+    <input type="password" id="gatePassword" placeholder="Enter password" autocomplete="off" />
+    <button type="button" id="gateBtn">Unlock</button>
+    <div id="gateMsg" class="msg"></div>
+  </div>
+  <div id="mainCard" class="card">
+    <h1>House Printer</h1>
+    <label for="text">Task</label>
+    <input type="text" id="text" placeholder="What to print" maxlength="200" />
+    <label for="urgency">Urgency</label>
+    <select id="urgency">
+      <option value="low">Low</option>
+      <option value="medium" selected>Medium</option>
+      <option value="high">High</option>
+    </select>
+    <label for="date">Date</label>
+    <input type="date" id="date" />
+    <button type="button" id="printBtn">Print</button>
+    <div class="msg" id="msg"></div>
+    <p class="backend-row">
+      <a href="#" id="backendLink">Set printer backend URL</a>
+    </p>
+    <div id="backendBox" class="backend-box" style="display: none;">
+      <label for="backendUrl">Backend URL (your tunnel or home URL)</label>
+      <input type="url" id="backendUrl" placeholder="https://xxx.trycloudflare.com" />
+      <button type="button" id="backendSave">Save</button>
+    </div>
+  </div>
+  <script>
+    const GATE_KEY = 'houseprinter_unlocked';
+    const GATE_PASSWORD = 'Brefni2019+';  // Edit this to set your password
+    const API_KEY = 'houseprinter_backend';
+    const DEFAULT_BACKEND = 'https://print.002413.xyz';
+
+    (function initGate() {
+      var main = document.getElementById('mainCard');
+      var gate = document.getElementById('gateCard');
+      if (sessionStorage.getItem(GATE_KEY)) {
+        gate.style.display = 'none';
+        main.style.display = 'block';
+        return;
+      }
+      main.style.display = 'none';
+      gate.style.display = 'block';
+      var pw = document.getElementById('gatePassword');
+      var btn = document.getElementById('gateBtn');
+      var gateMsg = document.getElementById('gateMsg');
+      function check() {
+        if (pw.value === GATE_PASSWORD) {
+          sessionStorage.setItem(GATE_KEY, '1');
+          gate.style.display = 'none';
+          main.style.display = 'block';
+        } else {
+          gateMsg.textContent = 'Wrong password.';
+          gateMsg.className = 'msg err';
+        }
+      }
+      btn.addEventListener('click', check);
+      pw.addEventListener('keydown', function(e) { if (e.key === 'Enter') check(); });
+    })();
+
+    function getApiBase() {
+      const s = localStorage.getItem(API_KEY);
+      return (s ? s.replace(/\/$/, '') : '') || DEFAULT_BACKEND;
+    }
+
+    const textInput = document.getElementById('text');
+    const urgencySelect = document.getElementById('urgency');
+    const dateInput = document.getElementById('date');
+    const printBtn = document.getElementById('printBtn');
+    const msg = document.getElementById('msg');
+    const backendLink = document.getElementById('backendLink');
+    const backendBox = document.getElementById('backendBox');
+    const backendUrl = document.getElementById('backendUrl');
+    const backendSave = document.getElementById('backendSave');
+
+    backendLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      backendBox.style.display = backendBox.style.display === 'none' ? 'block' : 'none';
+      backendUrl.value = getApiBase();
+    });
+    backendSave.addEventListener('click', () => {
+      const url = (backendUrl.value || '').trim().replace(/\/$/, '');
+      if (url) {
+        localStorage.setItem(API_KEY, url);
+        show('Backend URL saved.', false);
+      }
+      backendBox.style.display = 'none';
+    });
+
+    function show(m, isError) {
+      msg.textContent = m;
+      msg.className = 'msg ' + (isError ? 'err' : 'ok');
+    }
+
+    printBtn.addEventListener('click', async () => {
+      const text = (textInput.value || '').trim();
+      if (!text) {
+        show('Enter task text.', true);
+        return;
+      }
+      const base = getApiBase();
+      const apiUrl = base ? base + '/api/print' : '/api/print';
+      printBtn.disabled = true;
+      show('Printing…');
+      try {
+        const r = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, urgency: urgencySelect.value, date: dateInput.value || '' })
+        });
+        if (!r.ok) {
+          const t = await r.text();
+          show(t || 'Print failed', true);
+        } else {
+          show('Sent to printer.');
+        }
+      } catch (e) {
+        const errMsg = (e && e.message) ? e.message : String(e);
+        show('Cannot reach ' + apiUrl + ' — ' + errMsg, true);
+      } finally {
+        printBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
